@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Strength Archive — Est. 1RM Workout Planner</title>
+  <meta name="description" content="筋トレの種目、セット数、重量、RPE（自覚的運動強度）を記録し、推定1RM（最大重量）の推移を洗練されたミニマルなグラフで表示・管理するワークアウトプランナー。">
+  
+  <!-- Preconnect and Load Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- Header / Hero Section -->
+    <header class="hero">
+      <h1 class="mono-display">STRENGTH ARCHIVE</h1>
+      <p>HIGH-PRECISION WORKOUT LOGGING & ESTIMATED 1RM TRACKING SYSTEM</p>
+    </header>
+
+    <!-- Global Actions Bar -->
+    <section class="actions-bar" aria-label="データ操作">
+      <div class="file-input-wrapper">
+        <button type="button" class="btn btn-ghost">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          CSV IMPORT
+        </button>
+        <input type="file" id="csv-import" accept=".csv">
+      </div>
+      <button type="button" class="btn btn-ghost" id="csv-export">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        CSV EXPORT
+      </button>
+    </section>
+
+    <!-- Main Workspace Dashboard Grid -->
+    <main class="dashboard-grid">
+      
+      <!-- Left Column: Chart & Logger -->
+      <div style="display: flex; flex-direction: column; gap: 48px;">
+        
+        <!-- Panel 1: Analytics / Chart -->
+        <section class="panel" aria-label="1RM推移グラフ">
+          <div class="panel-title">
+            <span class="mono-display">ANALYTICS</span>
+            <span class="mono-tag">EST. 1RM PROGRESSION</span>
+          </div>
+          
+          <div class="analytics-controls">
+            <div class="filter-group">
+              <label for="filter-exercise-select" style="font-family: var(--font-mono); font-size: 0.75rem;">EXERCISE:</label>
+              <select id="filter-exercise-select" style="width: auto; padding: 6px 36px 6px 12px; font-size: 0.875rem;">
+                <!-- Exercises will be loaded dynamically via Javascript -->
+              </select>
+            </div>
+            
+            <div class="segmented-control" role="group" aria-label="表示期間">
+              <button type="button" class="segment-btn" data-period="1M">1M</button>
+              <button type="button" class="segment-btn" data-period="3M">3M</button>
+              <button type="button" class="segment-btn" data-period="6M">6M</button>
+              <button type="button" class="segment-btn active" data-period="ALL">ALL</button>
+            </div>
+          </div>
+          
+          <!-- Chart Canvas Area with Custom Tooltip Anchor -->
+          <div class="chart-wrapper">
+            <canvas id="e1rm-chart"></canvas>
+            <div id="chart-tooltip"></div>
+          </div>
+        </section>
+
+        <!-- Panel 2: Log Workout Form -->
+        <section class="panel" aria-label="ワークアウト記録フォーム">
+          <div class="panel-title">
+            <span class="mono-display">LOG SESSION</span>
+            <span class="mono-tag">NEW RECORD</span>
+          </div>
+          
+          <form id="log-form" novalidate>
+            <div style="display: flex; flex-direction: column; gap: 20px;">
+              
+              <!-- Date and Exercise Rows -->
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="log-date">DATE</label>
+                  <input type="date" id="log-date" required>
+                  <script>
+                    document.getElementById('log-date').valueAsDate = new Date();
+                  </script>
+                </div>
+                <div class="form-group">
+                  <label for="exercise-select">EXERCISE</label>
+                  <select id="exercise-select" required>
+                    <!-- Populated dynamically -->
+                  </select>
+                </div>
+              </div>
+
+              <!-- Custom Exercise Input (Hidden unless selected) -->
+              <div class="form-group" id="custom-exercise-group">
+                <input type="text" id="new-exercise-input" placeholder="ENTER NEW EXERCISE NAME" style="display: none;">
+              </div>
+              
+              <!-- Sets Config Table -->
+              <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px;">
+                <div style="font-family: var(--font-mono); font-size: 0.875rem; border-bottom: 1px solid var(--border-default); padding-bottom: 8px;">
+                  SETS SPECIFICATION
+                </div>
+                
+                <div class="sets-header">
+                  <div>SET</div>
+                  <div>WEIGHT</div>
+                  <div>REPS</div>
+                  <div>RPE</div>
+                  <div style="text-align: right;">EST. 1RM</div>
+                  <div></div>
+                </div>
+
+                <div id="sets-container" class="sets-container">
+                  <!-- Set rows will be dynamically added/removed here -->
+                </div>
+                
+                <button type="button" class="btn btn-ghost" id="add-set-btn" style="margin-top: 8px;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                  ADD SET
+                </button>
+              </div>
+
+              <!-- Form Submit Button -->
+              <button type="submit" class="btn btn-primary" id="save-workout-btn" style="margin-top: 16px;">
+                SAVE WORKOUT SESSION
+              </button>
+
+            </div>
+          </form>
+        </section>
+
+      </div>
+
+      <!-- Right Column: History -->
+      <section class="panel" aria-label="過去の履歴リスト">
+        <div class="panel-title">
+          <span class="mono-display">HISTORY</span>
+          <span class="mono-tag">ARCHIVED LOGS</span>
+        </div>
+        
+        <div id="history-list" class="history-list">
+          <!-- Populated dynamically via Javascript -->
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+  <!-- Notification Toast Message -->
+  <div class="notification" id="notification-toast">
+    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+    <span id="notification-message"></span>
+  </div>
+
+  <!-- Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
